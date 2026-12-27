@@ -147,15 +147,19 @@ Built with React and provides:
 | Python | Backend programming |
 | FastAPI | REST API development |
 | SQLAlchemy | Database ORM |
-| SQLite | Development database |
+| PostgreSQL | Primary application database |
 | Pydantic | Data validation |
-| JWT | Authentication |
+| Keycloak | OpenID Connect identity provider |
+| JWT | Token-based authentication |
 | React | Frontend application |
 | Vite | Frontend development and build tooling |
 | JavaScript | Frontend programming |
 | CSS | Frontend styling |
 | Pytest | Backend testing |
 | Git | Version control |
+| Docker | Backend and frontend containerization |
+| Docker Compose | API and frontend orchestration |
+| Nginx | Frontend production web server |
 | GitHub | Source code hosting |
 
 ### Planned Enterprise Technologies
@@ -164,15 +168,13 @@ These technologies are part of the project roadmap and are not all integrated in
 
 | Technology | Planned Purpose |
 |---|---|
-| PostgreSQL | Enterprise relational database |
-| Keycloak | Identity provider and authentication |
 | Microsoft Entra ID | Cloud identity management |
 | Microsoft Graph API | Identity provisioning and automation |
 | Open Policy Agent (OPA) | Centralized authorization policies |
 | Azure | Cloud infrastructure |
 | Terraform | Infrastructure as Code |
-| Docker | Application containerization |
-| Docker Compose | Multi-container orchestration |
+
+
 | GitHub Actions | CI/CD automation |
 | PowerShell | IAM administration and automation |
 | Redis | Caching and background task support, if needed |
@@ -184,72 +186,59 @@ These technologies are part of the project roadmap and are not all integrated in
 ### Current Architecture
 
 ```text
-                 USER
-                  |
-                  v
-          React Frontend
-             (Vite)
-                  |
-                  v
-           FastAPI Backend
-                  |
-       +----------+----------+
-       |          |          |
-       v          v          v
- Authentication  RBAC    Zero Trust
-       |          |          |
-       +----------+----------+
-                  |
-                  v
-            SQLAlchemy
-                  |
-                  v
-              SQLite
-                  |
-                  v
-              Audit Logs
+                      USER / BROWSER
+                           |
+             +-------------+-------------+
+             |                           |
+             v                           v
+       React Frontend              FastAPI Backend
+       (Nginx container)           (API container)
+                           |
+             +-------------+-------------+
+             |             |             |
+             v             v             v
+          Keycloak        RBAC       Zero Trust
+          OIDC Auth    Permissions   Evaluation
+             |             |             |
+             +-------------+-------------+
+                           |
+                           v
+                       IAM Services
+              (JML, Access Requests, Reviews)
+                           |
+                           v
+                       SQLAlchemy
+                           |
+                           v
+                       PostgreSQL
+                           |
+                           v
+                       Audit Logs
 ```
 
-### Planned Enterprise Architecture
+### Future Enterprise Integrations
+
+The following diagram illustrates planned extensions to the implemented IdentityGuard platform:
 
 ```text
-                  USERS
-                    |
-                    v
-             React Frontend
-                    |
-                    v
-              FastAPI Backend
-                    |
-          +---------+---------+
-          |         |         |
-          v         v         v
-       Keycloak    RBAC      OPA
-          |         |         |
-          +---------+---------+
-                    |
-                    v
-             Identity Services
-                    |
-          +---------+----------+
-          |                    |
-          v                    v
-   Microsoft Entra ID     Microsoft Graph
-          |                    |
-          +---------+----------+
-                    |
-                    v
-             PostgreSQL
-                    |
-                    v
-              Audit Logging
+              CURRENT IDENTITYGUARD PLATFORM
+                           |
+          +----------------+----------------+
+          |                |                |
+          v                v                v
+   Microsoft Entra ID  Microsoft Graph   Open Policy Agent
+          |                |                |
+          +----------------+----------------+
+                           |
+                           v
+                 Extended IAM Automation
 
-        INFRASTRUCTURE AND AUTOMATION
+        FUTURE INFRASTRUCTURE AND OPERATIONS
 
-          Terraform + Azure
-          Docker + Docker Compose
-          GitHub Actions
-          PowerShell Automation
+              Terraform + Azure
+              GitHub Actions CI/CD
+              PowerShell Automation
+              Centralized Monitoring
 ```
 
 ---
@@ -270,11 +259,10 @@ enterprise-identity-governance/
 │   │   ├── audit_logs.py
 │   │   ├── zero_trust.py
 │   │   └── auth.py
-│   │
 │   ├── core/
 │   │   ├── database.py
-│   │   └── security.py
-│   │
+│   │   ├── security.py
+│   │   └── keycloak_security.py
 │   ├── models/
 │   ├── schemas/
 │   ├── policies/
@@ -286,17 +274,26 @@ enterprise-identity-governance/
 │   │   ├── components/
 │   │   ├── App.jsx
 │   │   ├── App.css
+│   │   ├── keycloak.js
 │   │   └── main.jsx
+│   ├── Dockerfile
+│   ├── .dockerignore
 │   ├── package.json
 │   └── vite.config.js
+│
+├── infrastructure/
+│   └── keycloak/
 │
 ├── scripts/
 │   ├── bootstrap_permissions.py
 │   ├── create_admin_account.py
-│   └── set_employee_password.py
+│   ├── set_employee_password.py
+│   └── migrate_sqlite_to_postgres.py
 │
 ├── tests/
-│
+├── Dockerfile
+├── .dockerignore
+├── docker-compose.yml
 ├── .env.example
 ├── .gitignore
 ├── pytest.ini
@@ -310,13 +307,16 @@ enterprise-identity-governance/
 
 ### Prerequisites
 
-Install the following:
+Install or configure the following:
 
-- Python 3
+- Python 3.12 or later
 - Node.js and npm
 - Git
+- PostgreSQL
+- Docker Desktop and Docker Compose (for containerized deployment)
+- Keycloak (for OpenID Connect authentication)
 
-The current application runs locally and uses SQLite for development.
+The application uses PostgreSQL as its primary database and Keycloak as its identity provider.
 
 ### 1. Clone the Repository
 
@@ -326,9 +326,25 @@ git clone https://github.com/YOUR-GITHUB-USERNAME/enterprise-identity-governance
 cd enterprise-identity-governance
 ```
 
-Replace `YOUR-GITHUB-USERNAME` with your GitHub username.
+Replace `YOUR-GITHUB-USERNAME` with the GitHub username that hosts the repository.
 
-### 2. Set Up the Python Environment
+### 2. Configure Environment Variables
+
+Create your local environment file:
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and configure the required PostgreSQL connection, authentication settings, and Keycloak OIDC/BFF settings for your environment.
+
+Do not commit `.env` or place passwords, client secrets, or signing keys in source control.
+
+Ensure PostgreSQL is running, the application database and database user exist, and the configured database connection is accessible.
+
+Ensure Keycloak is running and the `identityguard` realm and required clients are configured. The issuer URL and client settings must match your Keycloak configuration.
+
+### 3. Set Up the Python Environment
 
 ```bash
 python3 -m venv .venv
@@ -346,7 +362,7 @@ Install backend dependencies:
 pip install -r requirements.txt
 ```
 
-### 3. Start the Backend
+### 4. Start the Backend
 
 From the project root:
 
@@ -357,16 +373,16 @@ uvicorn app.main:app --reload --port 8001
 Backend URL:
 
 ```text
-http://127.0.0.1:8001
+http://localhost:8001
 ```
 
 Swagger API documentation:
 
 ```text
-http://127.0.0.1:8001/docs
+http://localhost:8001/docs
 ```
 
-### 4. Set Up the Frontend
+### 5. Set Up the Frontend
 
 Open another terminal:
 
@@ -392,7 +408,7 @@ Frontend URL:
 http://localhost:5173
 ```
 
-### 5. Run Backend Tests
+### 6. Run Backend Tests
 
 From the project root, activate the project virtual environment and execute:
 
@@ -400,7 +416,126 @@ From the project root, activate the project virtual environment and execute:
 pytest -v
 ```
 
+The automated backend tests use an in-memory SQLite test database. The application itself uses PostgreSQL.
+
 **Latest recorded test result:** 35 tests passed.
+
+---
+
+## Docker Deployment
+
+IdentityGuard uses Docker to run the frontend and backend as containers.
+
+### Container Architecture
+
+The current Docker deployment consists of four containers:
+
+| Container | Responsibility |
+|---|---|
+| identityguard-frontend | React production build served by Nginx |
+| identityguard-api | FastAPI backend |
+| identityguard-postgres | PostgreSQL application database |
+| identityguard-keycloak | Keycloak OpenID Connect identity provider |
+
+Docker Compose currently manages the API and frontend. PostgreSQL and Keycloak run as separate containers on the shared `identityguard_net` Docker network.
+
+### 1. Prepare the Docker Environment
+
+Ensure Docker Desktop is running.
+
+Create the shared network if it does not already exist:
+
+```bash
+docker network create identityguard_net
+```
+
+If Docker reports that the network already exists, continue.
+
+Start and configure the PostgreSQL and Keycloak containers separately, attaching both to `identityguard_net`.
+
+### 2. Configure Backend Environment
+
+The Compose configuration expects a private environment file at:
+
+```text
+backups/backend-docker.env
+```
+
+Create the directory and copy the example environment template:
+
+```bash
+mkdir -p backups
+cp .env.example backups/backend-docker.env
+```
+
+Edit `backups/backend-docker.env` and configure the values for the Docker environment.
+Use the PostgreSQL container's network alias (`postgres`) instead of `localhost` in `DATABASE_URL`.
+Configure the Keycloak issuer and BFF settings to match your deployment.
+
+The example file is a starting template. Verify that all backend-required settings are present before starting Compose.
+
+Keep this environment file private. Do not commit it or share passwords, client secrets, or signing keys.
+
+### 3. Build the Application Images
+
+From the project root:
+
+Build the FastAPI backend image:
+
+```bash
+docker build -t identityguard-api:local .
+```
+
+Build the React frontend image:
+
+```bash
+docker build -t identityguard-frontend:local ./frontend
+```
+
+### 4. Validate and Start the Application
+
+Validate the Compose configuration:
+
+```bash
+docker compose config -q
+```
+
+Start the API and frontend:
+
+```bash
+docker compose up -d
+```
+
+Check container status:
+
+```bash
+docker compose ps
+```
+
+### 5. Access the Application
+
+| Component | URL |
+|---|---|
+| React frontend | http://localhost:5173 |
+| FastAPI backend | http://localhost:8001 |
+| Swagger API documentation | http://localhost:8001/docs |
+| Keycloak | http://identityguard.test:8080 |
+
+For local Keycloak access, configure the host machine to resolve `identityguard.test` to `127.0.0.1`, and ensure the Keycloak client redirect and web origin settings match the frontend URL.
+
+### 6. Stop the Application
+
+Stop the API and frontend containers:
+
+```bash
+docker compose down
+```
+
+This command does not remove the separately managed PostgreSQL or Keycloak containers.
+
+Do not use `docker compose down -v` when you want to preserve Docker volumes and application data.
+
+**Deployment note:** The current setup is a local development and portfolio deployment. Keycloak uses a development configuration and should be separately configured for persistent storage and production security before production use.
 
 ---
 
@@ -413,6 +548,7 @@ IdentityGuard demonstrates practical IAM and security engineering concepts:
 - Role-Based Access Control.
 - Least privilege.
 - Permission-based authorization.
+- Keycloak-based OpenID Connect (OIDC) authentication.
 - JWT authentication.
 - Password hashing.
 - Manager-based access reviews.
@@ -447,12 +583,12 @@ The project will be expanded incrementally.
 
 ### Phase 2 – Database and Identity Provider Integration
 
-- [ ] Migrate SQLite to PostgreSQL.
-- [ ] Integrate Keycloak.
-- [ ] Implement OpenID Connect authentication.
+- [x] Migrate SQLite application data to PostgreSQL.
+- [x] Integrate Keycloak as the identity provider.
+- [x] Implement OpenID Connect authentication.
 - [ ] Integrate Microsoft Entra ID.
 - [ ] Explore Microsoft Graph API.
-- [ ] Automate identity provisioning and deprovisioning.
+- [ ] Automate identity provisioning and deprovisioning through cloud identity services.
 
 ### Phase 3 – Advanced Authorization
 
@@ -464,11 +600,11 @@ The project will be expanded incrementally.
 
 ### Phase 4 – Containerization
 
-- [ ] Create backend Dockerfile.
-- [ ] Create frontend Dockerfile.
-- [ ] Create Docker Compose configuration.
-- [ ] Containerize PostgreSQL and Keycloak.
-- [ ] Run the application as a multi-container environment.
+- [x] Create backend Dockerfile.
+- [x] Create frontend Dockerfile.
+- [x] Create Docker Compose configuration for the API and frontend.
+- [x] Run the application with separate API, frontend, PostgreSQL, and Keycloak containers.
+- [ ] Manage PostgreSQL and Keycloak through the same Docker Compose configuration.
 
 ### Phase 5 – Cloud Infrastructure with Azure
 
