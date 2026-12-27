@@ -3,8 +3,9 @@ import './App.css'
 import OrganizationalHierarchy from './OrganizationalHierarchy'
 import Sidebar from './components/Sidebar'
 import EmployeeDeactivation from './components/EmployeeDeactivation'
+import keycloak from './keycloak'
 
-const API_URL = 'http://127.0.0.1:8001'
+const API_URL = 'http://localhost:8001'
 
 const emptyEmployeeForm = {
   employee_id: '',
@@ -28,6 +29,8 @@ function App() {
   const [token, setToken] = useState(
     () => sessionStorage.getItem('access_token') || ''
   )
+  const [bffAuthenticated, setBffAuthenticated] = useState(false)
+  const [authChecking, setAuthChecking] = useState(true)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [loginError, setLoginError] = useState('')
@@ -149,11 +152,27 @@ function App() {
     if (error) return '—'
     return value
   }
+  async function handleLogout(message = '') {
+    const authProvider = sessionStorage.getItem('auth_provider')
+        // Delete the backend-managed BFF session and clear its cookie.
+    try {
+      const response = await fetch(`${API_URL}/auth/keycloak/logout`, {
+        method: 'POST',
+        credentials: 'include',
+      })
 
-  function handleLogout(message = '') {
+      if (!response.ok) {
+        console.error('BFF logout failed:', response.status)
+      }
+    } catch (error) {
+      console.error('BFF logout request failed:', error)
+    }
+
     sessionStorage.removeItem('access_token')
+    sessionStorage.removeItem('auth_provider')
 
     setToken('')
+    setBffAuthenticated(false)
     setEmployees([])
     setEmployeeRoles({})
     setSelectedRoleByEmployee({})
@@ -202,8 +221,50 @@ function App() {
     setPassword('')
     setLoginError(message)
     setActivePage('Overview')
+        if (authProvider === 'keycloak') {
+      keycloak.logout({
+        redirectUri: window.location.origin,
+      })
+    }
+  }
+    // Automatically refresh Keycloak access tokens
+  useEffect(() => {
+    if (sessionStorage.getItem('auth_provider') !== 'keycloak') {
+      return
+    }
+
+    const refreshInterval = setInterval(async () => {
+      try {
+        const refreshed = await keycloak.updateToken(30)
+
+        if (refreshed && keycloak.token) {
+          sessionStorage.setItem('access_token', keycloak.token)
+          setToken(keycloak.token)
+        }
+      } catch (error) {
+        console.error('Keycloak token refresh failed:', error)
+        handleLogout('Your session has expired. Please sign in again.')
+      }
+    }, 20000)
+
+    return () => clearInterval(refreshInterval)
+  }, [])
+  // Shared API request handler for local JWT and Keycloak BFF authentication
+async function apiFetch(url, options = {}, accessToken = token) {
+  const headers = {
+    ...options.headers,
   }
 
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`
+  }
+
+  return fetch(url, {
+    ...options,
+    headers,
+    credentials: accessToken ? 'same-origin' : 'include',
+  })
+}
   // Load employee role assignments
   async function loadEmployeeRoles(accessToken, employeeList) {
     if (!employeeList || employeeList.length === 0) {
@@ -217,11 +278,10 @@ function App() {
     try {
       const results = await Promise.all(
         employeeList.map(async (employee) => {
-          const response = await fetch(
+          const response = await apiFetch(
             `${API_URL}/roles/employee/${employee.employee_id}`,
-            {
-              headers: { Authorization: `Bearer ${accessToken}` },
-            }
+            {},
+            accessToken
           )
 
           if (response.status === 401) {
@@ -283,9 +343,11 @@ function App() {
     setEmployeeError('')
 
     try {
-      const response = await fetch(`${API_URL}/employees/`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
+      const response = await apiFetch(
+        `${API_URL}/employees/`,
+        {},
+        accessToken
+      )
 
       if (response.status === 401) {
         throw new Error('SESSION_EXPIRED')
@@ -316,9 +378,11 @@ function App() {
     setAuditLogsError('')
 
     try {
-      const response = await fetch(`${API_URL}/audit-logs/`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
+      const response = await apiFetch(
+        `${API_URL}/audit-logs/`,
+        {},
+        accessToken
+      )
 
       if (response.status === 401) {
         throw new Error('SESSION_EXPIRED')
@@ -698,11 +762,10 @@ function App() {
     try {
       const results = await Promise.all(
         roleList.map(async (role) => {
-          const response = await fetch(
+          const response = await apiFetch(
             `${API_URL}/role-permissions/${role.id}`,
-            {
-              headers: { Authorization: `Bearer ${accessToken}` },
-            }
+            {},
+            accessToken
           )
 
           if (response.status === 401) {
@@ -749,9 +812,11 @@ function App() {
     setRolesError('')
 
     try {
-      const response = await fetch(`${API_URL}/roles/`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
+      const response = await apiFetch(
+        `${API_URL}/roles/`,
+        {},
+        accessToken
+      )
 
       if (response.status === 401) {
         throw new Error('SESSION_EXPIRED')
@@ -782,9 +847,11 @@ function App() {
     setPermissionsError('')
 
     try {
-      const response = await fetch(`${API_URL}/permissions/`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
+      const response = await apiFetch(
+        `${API_URL}/permissions/`,
+        {},
+        accessToken
+      )
 
       if (response.status === 401) {
         throw new Error('SESSION_EXPIRED')
@@ -819,9 +886,11 @@ function App() {
     setAccessRequestsError('')
 
     try {
-      const response = await fetch(`${API_URL}/access-requests/`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
+      const response = await apiFetch(
+        `${API_URL}/access-requests/`,
+        {},
+        accessToken
+      )
 
       if (response.status === 401) {
         throw new Error('SESSION_EXPIRED')
@@ -857,9 +926,11 @@ function App() {
     setAccessReviewsError('')
 
     try {
-      const response = await fetch(`${API_URL}/access-reviews/`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
+      const response = await apiFetch(
+        `${API_URL}/access-reviews/`,
+        {},
+        accessToken
+      )
 
       if (response.status === 401) {
         throw new Error('SESSION_EXPIRED')
@@ -1094,9 +1165,9 @@ function App() {
       setLoading(false)
     }
   }
-
-  // Restore session
-  useEffect(() => {
+  // Restore local or BFF session
+useEffect(() => {
+  async function restoreSession() {
     if (token) {
       loadEmployees(token)
       loadRoles(token)
@@ -1104,11 +1175,54 @@ function App() {
       loadAccessRequests(token)
       loadAccessReviews(token)
       loadAuditLogs(token)
+      setAuthChecking(false)
+      return
     }
-  }, [])
 
-  // Login screen
-  if (!token) {
+    try {
+      const response = await fetch(
+        `${API_URL}/auth/keycloak/session`,
+        {
+          method: 'GET',
+          credentials: 'include',
+        }
+      )
+
+      if (response.ok) {
+          const sessionData = await response.json()
+
+  setUsername(sessionData.employee_id)
+  setBffAuthenticated(true)
+
+  await Promise.all([
+    loadEmployees(),
+    loadRoles(),
+    loadPermissions(),
+    loadAccessRequests(),
+    loadAccessReviews(),
+    loadAuditLogs(),
+  ])
+      } else {
+        setBffAuthenticated(false)
+      }
+    } catch (error) {
+      console.error('Unable to check Keycloak session:', error)
+      setBffAuthenticated(false)
+    } finally {
+      setAuthChecking(false)
+    }
+  }
+
+  restoreSession()
+}, [])
+
+  // Show loading while checking authentication
+if (authChecking) {
+  return <div className="login-page">Checking your session...</div>
+}
+
+// Login screen
+if (!token && !bffAuthenticated) {
     return (
       <div className="login-page">
         <form className="login-card" onSubmit={handleLogin}>
@@ -1160,6 +1274,16 @@ function App() {
             disabled={loading}
           >
             {loading ? 'Signing in...' : 'Sign In'}
+          </button>
+
+                    <button
+            className="primary-button login-button"
+            type="button"
+            onClick={() => {
+              window.location.href = `${API_URL}/auth/keycloak/login`
+            }}
+          >
+            Sign in with Keycloak
           </button>
 
           <p className="login-footer">
