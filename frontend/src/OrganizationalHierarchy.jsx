@@ -1,7 +1,7 @@
 
 import { useState } from 'react'
 
-const API_URL = 'http://127.0.0.1:8001'
+const API_URL = 'http://localhost:8001'
 
 // Displays one employee and allows their reporting structure to expand.
 function HierarchyNode({ employee, token, initialChildren = null, isRoot = false }) {
@@ -29,10 +29,11 @@ function HierarchyNode({ employee, token, initialChildren = null, isRoot = false
       const response = await fetch(
         `${API_URL}/employees/${encodeURIComponent(employee.employee_id)}/direct-reports`,
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+          headers: token
+            ? { Authorization: `Bearer ${token}` }
+            : {},
+          credentials: token ? 'same-origin' : 'include',
+         }
       )
 
       const data = await response.json()
@@ -149,11 +150,12 @@ function OrganizationalHierarchy({ token, employees }) {
     try {
       const response = await fetch(
         `${API_URL}/employees/${encodeURIComponent(managerId)}/direct-reports`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+         {
+           headers: token
+              ? { Authorization: `Bearer ${token}` }
+              : {},
+           credentials: token ? 'same-origin' : 'include',
+         }
       )
 
       const data = await response.json()

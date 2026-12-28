@@ -163,6 +163,9 @@ Built with React and provides:
 ### Employee Management
 ![Employee management](screenshots/employees.png)
 
+### Organizational Hierarchy
+![Organizational hierarchy](screenshots/organizational-hierarchy.png)
+
 ### Roles and Permissions
 ![Roles and permissions](screenshots/roles-permissions.png)
 
