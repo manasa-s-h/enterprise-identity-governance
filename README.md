@@ -222,64 +222,79 @@ These technologies are part of the project roadmap and are not all integrated in
 
 ---
 
+
 ## Application Architecture
 
 ### Current Architecture
 
-```text
-                      USER / BROWSER
-                           |
-             +-------------+-------------+
-             |                           |
-             v                           v
-       React Frontend              FastAPI Backend
-       (Nginx container)           (API container)
-                           |
-             +-------------+-------------+
-             |             |             |
-             v             v             v
-          Keycloak        RBAC       Zero Trust
-          OIDC Auth    Permissions   Evaluation
-             |             |             |
-             +-------------+-------------+
-                           |
-                           v
-                       IAM Services
-              (JML, Access Requests, Reviews)
-                           |
-                           v
-                       SQLAlchemy
-                           |
-                           v
-                       PostgreSQL
-                           |
-                           v
-                       Audit Logs
+```mermaid
+flowchart TB
+    U["USER / BROWSER"]
+
+    subgraph APP["IdentityGuard Application"]
+        FE["React Frontend<br/>(Nginx Container)"]
+        BE["FastAPI Backend<br/>(API Container)"]
+
+        KC["Keycloak<br/>OIDC Authentication"]
+        RBAC["RBAC<br/>Permissions"]
+        ZT["Zero Trust<br/>Evaluation"]
+
+        IAM["IAM Services<br/>(JML, Access Requests, Reviews)"]
+        ORM["SQLAlchemy"]
+        DB[("PostgreSQL")]
+        AUDIT["Audit Logs"]
+
+        KC --> IAM
+        RBAC --> IAM
+        ZT --> IAM
+        IAM --> ORM
+        ORM --> DB
+        DB --> AUDIT
+    end
+
+    U --> FE
+    U --> BE
+    FE --> BE
+    BE --> KC
+    BE --> RBAC
+    BE --> ZT
 ```
 
 ### Future Enterprise Integrations
 
 The following diagram illustrates planned extensions to the implemented IdentityGuard platform:
 
-```text
-              CURRENT IDENTITYGUARD PLATFORM
-                           |
-          +----------------+----------------+
-          |                |                |
-          v                v                v
-   Microsoft Entra ID  Microsoft Graph   Open Policy Agent
-          |                |                |
-          +----------------+----------------+
-                           |
-                           v
-                 Extended IAM Automation
+```mermaid
+flowchart TB
+    CURRENT["CURRENT IDENTITYGUARD PLATFORM"]
 
-        FUTURE INFRASTRUCTURE AND OPERATIONS
+    subgraph INTEGRATIONS["Future Enterprise Integrations"]
+        ENTRA["Microsoft Entra ID"]
+        GRAPH["Microsoft Graph"]
+        OPA["Open Policy Agent"]
+    end
 
-              Terraform + Azure
-              GitHub Actions CI/CD
-              PowerShell Automation
-              Centralized Monitoring
+    AUTOMATION["Extended IAM Automation"]
+
+    subgraph OPS["Future Infrastructure and Operations"]
+        TF["Terraform + Azure"]
+        CI["GitHub Actions CI/CD"]
+        PS["PowerShell Automation"]
+        MON["Centralized Monitoring"]
+    end
+
+    CURRENT --> ENTRA
+    CURRENT --> GRAPH
+    CURRENT --> OPA
+
+    ENTRA --> AUTOMATION
+    GRAPH --> AUTOMATION
+    OPA --> AUTOMATION
+
+    AUTOMATION --> TF
+    AUTOMATION --> CI
+    AUTOMATION --> PS
+    AUTOMATION --> MON
 ```
 
 ---
