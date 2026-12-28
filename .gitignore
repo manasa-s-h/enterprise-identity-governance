@@ -24,3 +24,5 @@ frontend/dist/
 # Local database backups
 backups/
 DEMO_GUIDE.md
+IdentityGuard_DEMO_GUIDE.pdf
+scripts/generate_demo_pdf.py
