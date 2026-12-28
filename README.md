@@ -6,6 +6,16 @@ IdentityGuard simulates how an enterprise manages employee identities and access
 
 **Project Status:** Core IAM application implemented. Enterprise cloud and infrastructure integrations are planned.
 
+## Project Highlights
+
+- Built an IAM application using FastAPI, React, and PostgreSQL.
+- Implemented Joiner-Mover-Leaver (JML) identity lifecycle workflows.
+- Developed role-based access control (RBAC) and permission-based API authorization.
+- Added access requests, approval workflows, and access reviews.
+- Implemented employee credential/JWT authentication and Keycloak-based OIDC authentication.
+- Added audit logging and Zero Trust access evaluation using employee status, permissions, device trust, and risk level.
+- Containerized the frontend and backend using Docker.
+
 ---
 
 ## Project Overview
@@ -49,13 +59,14 @@ The project also includes access requests, approval workflows, manager relations
 
 ### 3. Authentication and Security
 
-- Employee ID and password authentication.
-- JWT-based authentication.
-- Password hashing.
+- Employee ID and password authentication using the backend JWT login endpoint.
+- Keycloak-based authentication using OpenID Connect (OIDC).
+- Backend-managed Keycloak sessions.
+- JWT validation and protected API endpoints.
+- Password hashing for employee credential authentication.
 - Active employee validation during login.
-- Protected API endpoints.
-- Session-based frontend authentication.
-- Logout and session cleanup.
+- Keycloak session restoration and token refresh handling.
+- Logout and session cleanup for both authentication flows.
 
 ### 4. Access Request Management
 
@@ -205,8 +216,6 @@ These technologies are part of the project roadmap and are not all integrated in
 | Open Policy Agent (OPA) | Centralized authorization policies |
 | Azure | Cloud infrastructure |
 | Terraform | Infrastructure as Code |
-
-
 | GitHub Actions | CI/CD automation |
 | PowerShell | IAM administration and automation |
 | Redis | Caching and background task support, if needed |
@@ -460,7 +469,7 @@ IdentityGuard uses Docker to run the frontend and backend as containers.
 
 ### Container Architecture
 
-The current Docker deployment consists of four containers:
+The local containerized environment uses four containers:
 
 | Container | Responsibility |
 |---|---|
@@ -469,7 +478,9 @@ The current Docker deployment consists of four containers:
 | identityguard-postgres | PostgreSQL application database |
 | identityguard-keycloak | Keycloak OpenID Connect identity provider |
 
-Docker Compose currently manages the API and frontend. PostgreSQL and Keycloak run as separate containers on the shared `identityguard_net` Docker network.
+Docker Compose manages the frontend and API containers. PostgreSQL and Keycloak are started and managed separately.
+
+All four containers communicate over the shared `identityguard_net` Docker network.
 
 ### 1. Prepare the Docker Environment
 
