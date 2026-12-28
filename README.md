@@ -138,8 +138,40 @@ Built with React and provides:
 
 ---
 
-## Technology Stack
+## Application Screenshots
 
+### Application Login
+![IdentityGuard application login](screenshots/login.png)
+
+### Keycloak Identity Provider Login
+![IdentityGuard Keycloak login](screenshots/keycloak-login.png)
+
+### Dashboard
+![IdentityGuard dashboard](screenshots/dashboard.png)
+
+### Employee Management
+![Employee management](screenshots/employees.png)
+
+### Roles and Permissions
+![Roles and permissions](screenshots/roles-permissions.png)
+
+![Role-permission mapping](screenshots/role-permission-mapping.png)
+
+![Additional role-permission mappings](screenshots/role-permission-mapping-bottom.png)
+
+### Access Requests
+![Access requests](screenshots/access-requests.png)
+
+### Access Reviews
+![Access reviews](screenshots/access-reviews.png)
+
+### Zero Trust Policies
+![Zero Trust evaluation](screenshots/zero-trust.png)
+
+### Audit Logs
+![Audit logs](screenshots/audit-logs.png)
+
+## Technology Stack
 ### Currently Implemented
 
 | Technology | Purpose |
